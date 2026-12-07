@@ -1,0 +1,59 @@
+# PM-Skills
+
+Скиллы Claude для работы «Программеры»: инструкции, справочники и скрипты, которые Claude подгружает, когда задача им подходит. Скилл — папка с файлом `SKILL.md` и тем, что он использует.
+
+## Скиллы
+
+| Скилл | Что делает | Требуется |
+|---|---|---|
+| [pcb-routing-split](skills/pcb-routing-split/SKILL.md) | Разводка печатных плат в KiCad под базовые нормы Резонита: Claude расставляет компоненты, рисует полигоны и запретные зоны, делит цепи между Freerouting и ручной разводкой, задаёт правила для дифпар и быстрых линий. Проверяет плату, готовый комплект Gerber (KiCad, Altium) или файл `.kicad_pcb` любой версии 6–10 на типовые ошибки производства и монтажа | KiCad 7–10 с Python-модулем pcbnew; Freerouting 2.x; для проверки комплектов — Python 3.10+ и `gerbonara`, `shapely` (`matplotlib`, `lzstring` по желанию) |
+
+## Установка
+
+**Claude (claude.ai, приложение).** Скачать `pcb-routing-split.skill` из последнего [релиза](../../releases) или из артефактов сборки в [Actions](../../actions) и загрузить в настройках скиллов (Settings → Capabilities → Skills), если это разрешено в организации.
+
+**Claude Code.** Скопировать папку скилла:
+
+```bash
+# для всех проектов
+cp -r skills/pcb-routing-split ~/.claude/skills/
+# только для одного проекта
+cp -r skills/pcb-routing-split <проект>/.claude/skills/
+```
+
+В Windows: `xcopy /E /I skills\pcb-routing-split %USERPROFILE%\.claude\skills\pcb-routing-split`.
+
+## Сборка и проверка
+
+```bash
+python tools/build_skills.py            # проверить все скиллы и собрать dist/<имя>.skill
+python tools/build_skills.py --check    # только проверка
+python tools/build_skills.py pcb-routing-split
+```
+
+Проверка смотрит заголовок `SKILL.md` (имя совпадает с папкой, описание до 1024 символов без угловых скобок) и синтаксис всех скриптов Python. То же выполняет GitHub Actions на каждый push и pull request; готовые `.skill` лежат в артефактах сборки. Тег `vX.Y` публикует релиз с файлами `.skill`:
+
+```bash
+git tag v2.0 && git push origin v2.0
+```
+
+## Структура
+
+```
+skills/<имя>/
+  SKILL.md        инструкция: заголовок name/description и порядок работы
+  references/     справочники, которые Claude читает по ссылкам из SKILL.md
+  scripts/        скрипты, которые Claude запускает
+  templates/      шаблоны и примеры
+tools/build_skills.py   проверка и упаковка
+.github/workflows/      сборка в Actions
+```
+
+## Как добавить скилл
+
+1. Папка `skills/<имя-через-дефис>/` с `SKILL.md`. В заголовке `name` — то же имя, `description` — одно-два предложения о том, когда скилл нужен: по нему Claude решает, подгружать ли скилл.
+2. Длинные справочники — в `references/`, из `SKILL.md` давать ссылки, а не копировать текст: `SKILL.md` читается целиком при каждом вызове.
+3. `python tools/build_skills.py --check`, затем pull request.
+4. Запись в [CHANGELOG.md](CHANGELOG.md) и строка в таблице выше.
+
+Сторонние скиллы в репозиторий не копировать без просмотра кода: скрипты скилла выполняются на машине пользователя.

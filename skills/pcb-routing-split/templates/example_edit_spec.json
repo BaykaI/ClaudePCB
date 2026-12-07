@@ -1,0 +1,12 @@
+{"ops": [
+ {"op": "diffpair", "p": "USB_DP", "n": "USB_DN", "layer": "F.Cu", "width": 0.15, "gap": 0.15,
+  "centerline": [[6.0, 20.0], [12.0, 20.0], [13.0, 21.0], [20.5, 21.0]], "p_side": "right",
+  "p_pads": [["J1", "3"], ["U1", "4"]], "n_pads": [["J1", "2"], ["U1", "3"]]},
+ {"op": "pad_track", "from": ["U1", "5"], "to": ["Y1", "1"], "via_points": [[23.5, 28.0], [23.8, 28.3]], "layer": "F.Cu", "width": 0.2},
+ {"op": "pad_track", "from": ["Y1", "1"], "to": ["C4", "1"], "via_points": [[23.8, 31.2], [22.5, 32.5]], "layer": "F.Cu", "width": 0.2},
+ {"op": "pad_track", "from": ["U1", "6"], "to": ["Y1", "2"], "via_points": [[24.5, 25.5], [26.2, 27.2]], "layer": "F.Cu", "width": 0.2},
+ {"op": "pad_track", "from": ["Y1", "2"], "to": ["C5", "1"], "via_points": [[26.2, 31.2], [27.5, 32.5]], "layer": "F.Cu", "width": 0.2},
+ {"op": "fanout", "ref": "C4", "pad": "2", "dir": [0, 1], "length": 0.7, "width": 0.3},
+ {"op": "fanout", "ref": "C5", "pad": "2", "dir": [0, 1], "length": 0.7, "width": 0.3},
+ {"op": "fanout", "ref": "C1", "pad": "2", "dir": [0, 1], "length": 0.7, "width": 0.3}
+]}

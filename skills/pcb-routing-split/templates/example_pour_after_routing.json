@@ -1,0 +1,4 @@
+{"ops": [
+ {"op": "fanout", "ref": "U1", "pad": "2", "dir": [-1, 0], "length": 1.2, "width": 0.25},
+ {"op": "stitch_grid", "net": "GND", "pitch": 3.0, "layers": ["F.Cu", "B.Cu"]}
+]}

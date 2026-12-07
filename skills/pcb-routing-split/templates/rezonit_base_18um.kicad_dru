@@ -1,0 +1,38 @@
+(version 1)
+# Базовый вариант Резонита, фольга 18 мкм. Сгенерировано apply_rules.py.
+
+(rule "rezonit_base_track"
+  (constraint track_width (min 0.125mm)))
+
+(rule "rezonit_base_clearance"
+  (constraint clearance (min 0.125mm)))
+
+(rule "rezonit_zone_clearance"
+  (constraint clearance (min 0.2mm))
+  (condition "A.Type == 'Zone' || B.Type == 'Zone'"))
+
+(rule "rezonit_via"
+  (constraint hole_size (min 0.3mm))
+  (constraint annular_width (min 0.15mm))
+  (condition "A.Type == 'Via'"))
+
+(rule "rezonit_pth_hole"
+  (constraint hole_size (min 0.3mm))
+  (condition "A.Type == 'Pad'"))
+
+(rule "rezonit_hole_to_copper"
+  (constraint hole_clearance (min 0.25mm)))
+
+(rule "rezonit_edge"
+  (constraint edge_clearance (min 0.4mm)))
+
+(rule "rezonit_silk_text"
+  (constraint text_height (min 1.0mm))
+  (constraint text_thickness (min 0.15mm))
+  (layer "F.Silkscreen"))
+
+(rule "rezonit_silk_text_back"
+  (constraint text_height (min 1.0mm))
+  (constraint text_thickness (min 0.15mm))
+  (layer "B.Silkscreen"))
+

@@ -1,0 +1,5 @@
+net,class,router,reason,width,gap,clearance,skew_max,length_max,via_max,pads,ratsnest_mm,refs
++3V3,PWR,freerouting,"питание до 0,3 А, ширина с запасом",0.4,,,,,,5,23.5,C1 C2 U1 U2
+GND,GND,plane,"земля: сплошной слой или полигон, переходные к выводам ставит Claude у развязки, остальное Freerouting",,,,,,,11,71.2,C1 C2 C3 C4 C5 J1 J2 U1 U2
+GPIO1,Default,freerouting,медленный или короткий сигнал,,,,,,,2,20.8,J2 U1
+GPIO2,Default,freerouting,медленный или короткий сигнал,,,,,,,2,19.3,J2 U1
