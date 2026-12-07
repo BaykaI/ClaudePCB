@@ -31,11 +31,7 @@ python tools/build_skills.py --check    # только проверка
 python tools/build_skills.py pcb-routing-split
 ```
 
-Проверка смотрит заголовок `SKILL.md` (имя совпадает с папкой, описание до 1024 символов без угловых скобок) и синтаксис всех скриптов Python. То же выполняет GitHub Actions на каждый push и pull request; готовые `.skill` лежат в артефактах сборки. Тег `vX.Y` публикует релиз с файлами `.skill`:
-
-```bash
-git tag v2.0 && git push origin v2.0
-```
+Проверка смотрит заголовок `SKILL.md` (имя совпадает с папкой, описание до 1024 символов без угловых скобок) и синтаксис всех скриптов Python. То же выполняет GitHub Actions на каждый push и pull request; готовые `.skill` лежат в артефактах сборки. Релиз с файлами `.skill` собирается сам, если поставить тег `vX.Y` (`git tag v2.1 && git push origin v2.1`) или создать релиз на GitHub (Releases → Draft a new release).
 
 ## Структура
 
