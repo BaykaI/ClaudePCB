@@ -10,6 +10,8 @@
 
 ## Установка
 
+**Codex (ветка `codex-adaptation`).** Скопируйте `skills/pcb-routing-split` в каталог пользовательских навыков `~/.codex/skills/` или `$CODEX_HOME/skills/`, если задан `CODEX_HOME`. Пример запроса в чате: «Используй $pcb-routing-split, проверь этот Gerber-архив перед заказом». Выбор Python для KiCad и для анализа Gerber описан в [SKILL.md](skills/pcb-routing-split/SKILL.md).
+
 **Claude (claude.ai, приложение).** Скачать `pcb-routing-split.skill` из последнего [релиза](../../releases) или из артефактов сборки в [Actions](../../actions) и загрузить в настройках скиллов (Settings → Capabilities → Skills), если это разрешено в организации.
 
 **Claude Code.** Скопировать папку скилла:

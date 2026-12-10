@@ -258,13 +258,13 @@ def validate(pro_path):
         return
     import tempfile
     board = pcbnew.LoadBoard(pcb)
-    units = getattr(pcbnew, "EDA_UNITS_MILLIMETRES", None) or getattr(pcbnew, "EDA_UNITS_MM")
+    from kicad_drc import write_report
     with tempfile.TemporaryDirectory() as td:
         rpt = os.path.join(td, "drc.rpt")
-        pcbnew.WriteDRCReport(board, rpt, units, True)
+        write_report(board, rpt)
         if not os.path.exists(rpt):
             raise SystemExit("KiCad не разобрал .kicad_dru (ошибка выведена выше). Верните .bak и исправьте план.")
-    print("Правила разобраны KiCad без ошибок.")
+    print("KiCad сформировал отчёт DRC. Синтаксис собственных правил можно проверить в Board Setup → Custom Rules.")
 
 
 if __name__ == "__main__":

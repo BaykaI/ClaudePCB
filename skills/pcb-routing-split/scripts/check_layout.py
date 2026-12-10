@@ -32,6 +32,7 @@ import tempfile
 from collections import defaultdict
 
 import pcbnew
+from kicad_drc import write_report
 
 MM = pcbnew.ToMM
 PWR_RE = re.compile(r"^(/)?(\+?\d+V\d*|V(CC|DD|IN|BUS|BAT|SYS|IO|REF)\w*|AVDD\w*|DVDD\w*|IOVDD\w*|\+\w+)$", re.I)
@@ -69,7 +70,10 @@ def dist_pt_seg(p, a, b):
 
 def outline_segments(board):
     poly = pcbnew.SHAPE_POLY_SET()
-    board.GetBoardPolygonOutlines(poly)
+    try:
+        board.GetBoardPolygonOutlines(poly)
+    except TypeError:
+        board.GetBoardPolygonOutlines(poly, False)
     segs = []
     for i in range(poly.OutlineCount()):
         ch = poly.Outline(i)
@@ -99,7 +103,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--board", required=True)
     ap.add_argument("--critical", default="", help="критичные классы через запятую")
-    ap.add_argument("--plan", default=None, help="routing_plan.csv: критичные классы = router claude")
+    ap.add_argument("--plan", default=None, help="routing_plan.csv: критичные классы = router manual (или claude)")
     ap.add_argument("--gnd", default="GND", help="имена земляных цепей через запятую")
     ap.add_argument("--via-gnd-mm", type=float, default=2.0)
     ap.add_argument("--edge-mm", type=float, default=3.0)
@@ -114,7 +118,7 @@ def main():
         import csv
         with open(a.plan, encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                if (r.get("router") or "").strip() == "claude":
+                if (r.get("router") or "").strip() in ("manual", "claude"):
                     critical.add(r["class"].strip())
                 try:
                     skew_by_net[r["net"].strip()] = float((r.get("skew_max") or "").replace(",", "."))
@@ -131,10 +135,7 @@ def main():
     # 1. DRC
     with tempfile.TemporaryDirectory() as td:
         rpt = os.path.join(td, "drc.rpt")
-        units = getattr(pcbnew, "EDA_UNITS_MILLIMETRES", None)
-        if units is None:
-            units = getattr(pcbnew, "EDA_UNITS_MM")
-        pcbnew.WriteDRCReport(board, rpt, units, True)
+        write_report(board, rpt)
         if not os.path.exists(rpt):
             print("DRC не запущен: KiCad не смог разобрать правила (.kicad_dru). "
                   "Сообщение об ошибке с номером строки выведено выше.")
@@ -145,7 +146,7 @@ def main():
         m = re.match(r"^\[(\w+)\]", line)
         if m:
             kinds[m.group(1)] += 1
-    errors = sum(1 for ln in text.splitlines() if "Severity: error" in ln)
+    errors = sum(1 for ln in text.splitlines() if re.search(r"(?:Severity:\s*|;\s*)error\s*$", ln, re.I))
     out += ["## 1. DRC", f"Ошибок: {errors}. По видам:"]
     for k, n in sorted(kinds.items(), key=lambda kv: -kv[1]):
         out.append(f"- {k}: {n}")

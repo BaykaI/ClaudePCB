@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Черновик плана разводки: какие цепи разводит Claude, какие Freerouting.
+"""Черновик плана разводки: какие цепи разводит Codex, какие Freerouting.
 
 Читает .kicad_pcb, по именам цепей, именам выводов и подключённым компонентам
 предлагает класс цепи и исполнителя, оценивает длину воздушных связей (минимальное
 остовное дерево по площадкам) и сравнивает её с критической длиной l_кр ≈ 2,5 см/нс · t_r.
 
-Результат: routing_plan.csv. Это черновик: Claude проверяет каждую строку по
+Результат: routing_plan.csv. Это черновик: Codex проверяет каждую строку по
 даташитам, дописывает ток для силовых цепей и показывает таблицу пользователю.
 
 Пример:
@@ -82,21 +82,19 @@ def main():
     base = {18: 0.125, 35: 0.2, 70: 0.3}.get(a.foil, 0.2)
 
     nets = {}
-    for pad in board.GetPads():
-        name = pad.GetNetname()
-        if not name:
-            continue
-        d = nets.setdefault(name, {"pads": [], "refs": set(), "pins": set()})
-        p = pad.GetPosition()
-        d["pads"].append((pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)))
-        ref = pad.GetParent().GetReference()
-        d["refs"].add(ref)
-        try:
-            fn = pad.GetPinFunction()
-        except Exception:
-            fn = ""
-        if fn:
-            d["pins"].add(fn)
+    for footprint in board.GetFootprints():
+        ref = footprint.GetReference()
+        for pad in footprint.Pads():
+            name = pad.GetNetname()
+            if not name:
+                continue
+            d = nets.setdefault(name, {"pads": [], "refs": set(), "pins": set()})
+            p = pad.GetPosition()
+            d["pads"].append((pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)))
+            d["refs"].add(ref)
+            fn = pad.GetPinFunction() if hasattr(pad, "GetPinFunction") else ""
+            if fn:
+                d["pins"].add(fn)
     names = set(nets)
 
     # ширины под импеданс на базовом варианте
@@ -122,36 +120,36 @@ def main():
                "pads": len(d["pads"]), "ratsnest_mm": f"{L:.1f}", "refs": " ".join(sorted(refs))}
         partner = pair_partner(name, names)
         if GND_RE.search(name):
-            row.update({"class": "GND", "router": "plane", "reason": "земля: сплошной слой или полигон, переходные к выводам ставит Claude у развязки, остальное Freerouting"})
+            row.update({"class": "GND", "router": "plane", "reason": "земля: сплошной слой или полигон, переходные к выводам ставит Codex у развязки, остальное Freerouting"})
         elif SW_NET_RE.search(name) or (has_L and any(SW_PIN_RE.match(x) for x in d["pins"])):
-            row.update({"class": "PWR_SW", "router": "claude", "reason": "узел переключения DC-DC: минимальная площадь, широкая короткая связь"})
+            row.update({"class": "PWR_SW", "router": "manual", "reason": "узел переключения DC-DC: минимальная площадь, широкая короткая связь"})
         elif USB_RE.search(name) and (partner or name.endswith(("+", "-"))):
-            row.update({"class": "HS_DIFF_USB", "router": "claude", "reason": "USB 2.0, дифпара 90 Ом",
+            row.update({"class": "HS_DIFF_USB", "router": "manual", "reason": "USB 2.0, дифпара 90 Ом",
                         "width": usb_w, "gap": usb_s, "skew_max": 1.27, "via_max": 4})
         elif partner and ETH_RE.search(name):
-            row.update({"class": "HS_DIFF_ETH", "router": "claude", "reason": "Ethernet MDI, дифпара 100 Ом",
+            row.update({"class": "HS_DIFF_ETH", "router": "manual", "reason": "Ethernet MDI, дифпара 100 Ом",
                         "width": eth_w, "gap": eth_s, "skew_max": 1.27, "via_max": 0, "length_max": 50.8})
         elif partner and AN_RE.search(name):
-            row.update({"class": "AN_SENS", "router": "claude",
+            row.update({"class": "AN_SENS", "router": "manual",
                         "reason": "аналоговая дифференциальная пара: симметрия по длине и окружению, охранное кольцо, без требований к импедансу"})
         elif partner:
-            row.update({"class": "HS_DIFF", "router": "claude", "reason": "дифпара по суффиксу имени: уточнить интерфейс и импеданс",
+            row.update({"class": "HS_DIFF", "router": "manual", "reason": "дифпара по суффиксу имени: уточнить интерфейс и импеданс",
                         "width": eth_w, "gap": eth_s, "skew_max": 0.13})
         elif RF_RE.search(name):
-            row.update({"class": "RF_50", "router": "claude", "reason": "ВЧ тракт 50 Ом", "width": se_w, "via_max": 0})
+            row.update({"class": "RF_50", "router": "manual", "reason": "ВЧ тракт 50 Ом", "width": se_w, "via_max": 0})
         elif RMII_RE.search(name):
-            row.update({"class": "MATCH_RMII", "router": "claude", "reason": "группа RMII/MDIO: выравнивание длин, длина < 152 мм",
+            row.update({"class": "MATCH_RMII", "router": "manual", "reason": "группа RMII/MDIO: выравнивание длин, длина < 152 мм",
                         "length_max": 152.4})
         elif re.search(r"SCK|SPI.*CLK|I2C|SCL", name, re.I):
             row.update({"reason": "тактовый SPI или I2C: при частоте выше ~10 МГц или длине > l_кр перевести в HS_CLK"})
         elif CLK_RE.search(name):
-            row.update({"class": "HS_CLK", "router": "claude", "reason": "тактовый сигнал или кварц: кратко, без переходных, 3W"})
+            row.update({"class": "HS_CLK", "router": "manual", "reason": "тактовый сигнал или кварц: кратко, без переходных, 3W"})
             if re.search(r"XTAL|XIN|XOUT|OSC|HSE|LSE|XI$|XO$", name, re.I):
                 row.update({"via_max": 0, "length_max": 10})
         elif AN_RE.search(name):
-            row.update({"class": "AN_SENS", "router": "claude", "reason": "чувствительный аналог: симметрия, охранное кольцо, вдали от цифры"})
+            row.update({"class": "AN_SENS", "router": "manual", "reason": "чувствительный аналог: симметрия, охранное кольцо, вдали от цифры"})
         elif PWR_RE.search(name):
-            row.update({"class": "PWR", "router": "claude", "reason": "питание: полигон или ширина по току (уточнить ток)"})
+            row.update({"class": "PWR", "router": "manual", "reason": "питание: полигон или ширина по току (уточнить ток)"})
         elif L > lcrit:
             row.update({"class": "Default", "router": "freerouting",
                         "reason": f"проверить: воздушная связь {L:.0f} мм > l_кр {lcrit:.0f} мм при t_r {a.tr} нс"})

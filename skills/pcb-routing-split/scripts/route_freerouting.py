@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Развести некритичные цепи Freerouting, не трогая то, что развёл Claude.
+"""Развести некритичные цепи Freerouting, не трогая то, что развёл Codex.
 
 Что делает:
   1. загружает плату, запоминает геометрию защищённых цепей (классы из --protect
@@ -17,7 +17,7 @@
 с платы и возвращаются после неё с перезаливкой: иначе Freerouting считает заливку земли
 на сигнальном слое уже готовым соединением и не ставит переходные. Если у цепи заливки нет
 видимого опорного полигона (операция zone) и её класс состоит только из таких цепей,
-класс исключается из трассировки: выводы соединит заливка, оставшиеся Claude подключает
+класс исключается из трассировки: выводы соединит заливка, оставшиеся Codex подключает
 переходными (fanout, stitch_grid). Полигоны без префикса POUR уходят в DSN как (plane).
 
 Исходная плата не изменяется. Freerouting скачивается пользователем вручную
@@ -53,9 +53,9 @@ def net_class(item):
 
 def via_width(v):
     try:
-        return v.GetWidth()
+        return v.GetWidth(v.TopLayer())
     except TypeError:
-        return v.GetWidth(pcbnew.F_Cu)
+        return v.GetWidth()
 
 
 def item_key(t):
@@ -410,7 +410,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--jar", required=True, help="путь к freerouting-X.Y.Z.jar")
     ap.add_argument("--protect", default="", help="классы цепей, которые Freerouting не трогает, через запятую")
-    ap.add_argument("--plan", default=None, help="routing_plan.csv: защитить классы со значением router = claude")
+    ap.add_argument("--plan", default=None, help="routing_plan.csv: защитить классы со значением router = manual (или claude)")
     ap.add_argument("--passes", type=int, default=100)
     ap.add_argument("--via-cost", type=int, default=None, help="стоимость переходного (больше — меньше переходных)")
     ap.add_argument("--java", default="java")
@@ -427,7 +427,7 @@ def main():
         with open(a.plan, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 c = (r.get("class") or "").strip()
-                if (r.get("router") or "").strip() == "claude" and c and c not in protect and c != "Default":
+                if (r.get("router") or "").strip() in ("manual", "claude") and c and c not in protect and c != "Default":
                     protect.append(c)
     board = pcbnew.LoadBoard(a.board)
     pours = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetZoneName().startswith("POUR")]

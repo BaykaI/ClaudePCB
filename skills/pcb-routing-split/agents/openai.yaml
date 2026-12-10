@@ -1,0 +1,4 @@
+interface:
+  display_name: "Разводка KiCad и проверка Gerber"
+  short_description: "Разводка плат, расчёт линий и проверка комплекта Gerber"
+  default_prompt: "Используй $pcb-routing-split, чтобы проверить мою плату или архив Gerber перед производством."
