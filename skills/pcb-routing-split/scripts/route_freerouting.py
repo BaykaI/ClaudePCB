@@ -35,6 +35,7 @@ import subprocess
 import sys
 
 import pcbnew
+from kicad_compat import matches_class, set_via_width, via_width
 
 NM_PER_MM = 1_000_000
 
@@ -49,13 +50,6 @@ def net_class(item):
             return item.GetEffectiveNetClass().GetName()
         except Exception:
             return ""
-
-
-def via_width(v):
-    try:
-        return v.GetWidth(v.TopLayer())
-    except TypeError:
-        return v.GetWidth()
 
 
 def item_key(t):
@@ -75,7 +69,7 @@ def item_key(t):
 def protected_items(board, classes):
     out = []
     for t in board.GetTracks():
-        if t.IsLocked() or net_class(t) in classes:
+        if t.IsLocked() or matches_class(net_class(t), classes):
             out.append(t)
     return out
 
@@ -212,10 +206,7 @@ def apply_routes(board, wires, vias, skip_nets):
         via = pcbnew.PCB_VIA(board)
         via.SetPosition(pcbnew.VECTOR2I(int(round(v["x"])), int(round(v["y"]))))
         diam = int(round(v["diam"] or ds.GetCurrentViaSize()))
-        try:
-            via.SetWidth(diam)
-        except TypeError:
-            via.SetWidth(pcbnew.F_Cu, diam)
+        set_via_width(via, diam, pcbnew.F_Cu)
         via.SetDrill(int(round(v["drill"] or ds.GetCurrentViaDrill())))
         via.SetViaType(pcbnew.VIATYPE_THROUGH)
         try:
@@ -483,10 +474,10 @@ def main():
     # цепи защищённых классов и цепи островов пропускаем при импорте целиком
     skip_nets |= island
     for t in board.GetTracks():
-        if net_class(t) in protect:
+        if matches_class(net_class(t), protect):
             skip_nets.add(t.GetNetname())
     for pad in board.GetPads():
-        if net_class(pad) in protect:
+        if matches_class(net_class(pad), protect):
             skip_nets.add(pad.GetNetname())
 
     wires, vias = ses_routes(ses)

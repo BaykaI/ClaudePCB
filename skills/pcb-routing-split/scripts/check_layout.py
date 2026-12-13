@@ -32,6 +32,7 @@ import tempfile
 from collections import defaultdict
 
 import pcbnew
+from kicad_compat import matches_class
 from kicad_drc import write_report
 
 MM = pcbnew.ToMM
@@ -169,8 +170,8 @@ def main():
     issues += errors + unc
 
     tracks, vias = tracks_of(board), vias_of(board)
-    crit_tracks = [t for t in tracks if net_class(t) in critical]
-    crit_vias = [v for v in vias if net_class(v) in critical]
+    crit_tracks = [t for t in tracks if matches_class(net_class(t), critical)]
+    crit_vias = [v for v in vias if matches_class(net_class(v), critical)]
 
     # 2. Разбег длин в парах
     length = defaultdict(float)
@@ -287,7 +288,7 @@ def main():
             continue
         cosang = max(-1, min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2)))
         ang = math.degrees(math.acos(cosang))  # внутренний угол: 180° — прямая
-        crit = net_class(t1) in critical
+        crit = matches_class(net_class(t1), critical)
         if ang < 89.5 or (crit and ang < 134.5):
             bad += 1
             if ang < 1:

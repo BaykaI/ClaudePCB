@@ -60,6 +60,7 @@ import json
 import math
 
 import pcbnew
+from kicad_compat import set_via_width
 
 FMM = pcbnew.FromMM
 TMM = pcbnew.ToMM
@@ -113,10 +114,7 @@ def add_polyline(board, net, layer, width, pts, lock):
 def add_via(board, net, at, drill, diam, lock):
     v = pcbnew.PCB_VIA(board)
     v.SetPosition(V(*at))
-    try:
-        v.SetWidth(FMM(diam))
-    except TypeError:
-        v.SetWidth(pcbnew.F_Cu, FMM(diam))
+    set_via_width(v, FMM(diam), pcbnew.F_Cu)
     v.SetDrill(FMM(drill))
     v.SetViaType(pcbnew.VIATYPE_THROUGH)
     try:
