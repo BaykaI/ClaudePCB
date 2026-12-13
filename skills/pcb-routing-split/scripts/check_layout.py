@@ -114,13 +114,16 @@ def main():
     a = ap.parse_args()
 
     critical = {c for c in a.critical.split(",") if c}
+    manual = set()
     skew_by_net = {}
     if a.plan:
         import csv
         with open(a.plan, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if (r.get("router") or "").strip() in ("manual", "claude"):
-                    critical.add(r["class"].strip())
+                    manual.add(r["net"].strip())
+                    if r["class"].strip() not in ("", "Default"):
+                        critical.add(r["class"].strip())
                 try:
                     skew_by_net[r["net"].strip()] = float((r.get("skew_max") or "").replace(",", "."))
                 except ValueError:
@@ -170,8 +173,8 @@ def main():
     issues += errors + unc
 
     tracks, vias = tracks_of(board), vias_of(board)
-    crit_tracks = [t for t in tracks if matches_class(net_class(t), critical)]
-    crit_vias = [v for v in vias if matches_class(net_class(v), critical)]
+    crit_tracks = [t for t in tracks if t.GetNetname() in manual or matches_class(net_class(t), critical)]
+    crit_vias = [v for v in vias if v.GetNetname() in manual or matches_class(net_class(v), critical)]
 
     # 2. Разбег длин в парах
     length = defaultdict(float)
@@ -268,41 +271,23 @@ def main():
     issues += bad
     out.append("")
 
-    # 6. Углы
-    out += ["## 6. Углы между сегментами"]
-    ends = defaultdict(list)
-    for t in tracks:
-        if t.GetClass() != "PCB_TRACK":
-            continue
-        for p, q in ((t.GetStart(), t.GetEnd()), (t.GetEnd(), t.GetStart())):
-            ends[(t.GetNetname(), t.GetLayer(), p.x, p.y)].append((t, q))
-    bad = 0
-    for (net, lyr, x, y), lst in ends.items():
-        if len(lst) != 2:
-            continue
-        (t1, q1), (t2, q2) = lst
-        v1 = (q1.x - x, q1.y - y)
-        v2 = (q2.x - x, q2.y - y)
-        n1, n2 = math.hypot(*v1), math.hypot(*v2)
-        if n1 == 0 or n2 == 0:
-            continue
-        cosang = max(-1, min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2)))
-        ang = math.degrees(math.acos(cosang))  # внутренний угол: 180° — прямая
-        crit = matches_class(net_class(t1), critical)
-        if ang < 89.5 or (crit and ang < 134.5):
-            bad += 1
-            if ang < 1:
-                kind = "сегменты накладываются (обратный ход дорожки, убрать)"
-            elif ang < 89.5:
-                kind = f"острый угол {ang:.0f}° (кислотная ловушка)"
-            else:
-                kind = f"угол {ang:.0f}° меньше 135° на критичной цепи"
-            out.append(f"- {net}: {kind} в ({MM(x):.2f}; {MM(y):.2f})")
-    if not bad:
-        out.append("- нарушений нет")
-    issues += bad
+    # 6. Углы, примыкания и короткие лесенки
+    from board_snapshot import capture
+    from trace_geometry import analyze
+    out += ["## 6. Геометрия прямых сегментов"]
+    observed = capture(board)
+    findings = analyze(observed, {t.GetNetname() for t in crit_tracks})
+    for f in findings:
+        x, y = f["at"]
+        status = "проверить" if f["severity"] == "review" else "исправить"
+        out.append(f"- {f['net']} {f['layer']} ({x:.3f}, {y:.3f}) — {status}. {f['message']}")
+    if not findings:
+        out.append("- на прямых сегментах нарушений не найдено")
+    arcs = sum("mid" in t for t in observed["tracks"])
+    if arcs:
+        out.append(f"- отдельно проверить сопряжения с дугами ({arcs})")
+    issues += len(findings)
     out.append("")
-
     # 7. Развязывающие конденсаторы
     out += [f"## 7. Развязка: конденсатор дальше {a.decap_mm} мм от вывода питания микросхемы или без земляного переходного рядом"]
     ic_pads = defaultdict(list)
@@ -462,7 +447,7 @@ def main():
         lost, extra = rf.compare(before, after)
         out += ["## 8. Защищённая геометрия",
                 f"- пропало элементов: {len(lost)}, появилось: {len(extra)}", ""]
-        issues += len(lost)
+        issues += len(lost) + len(extra)
 
     out += ["## Итог", f"Замечаний: {issues}. Плата не готова, пока есть ошибки DRC, неразведённые связи и замечания разделов 3–7 и 9."]
     print("\n".join(out))
