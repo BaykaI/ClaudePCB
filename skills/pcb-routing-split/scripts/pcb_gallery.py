@@ -13,8 +13,8 @@ from pathlib import Path
 
 FIELDS = {
     "tracks": "net layer a b width mid",
-    "vias": "net at diameter drill layers",
-    "pads": "net ref num at size layers angle shape",
+    "vias": "net at diameter drill layers widths",
+    "pads": "net ref num at size layers angle shape radius",
     "findings": "kind net layer at message severity",
 }
 
@@ -35,6 +35,10 @@ def _pack(board):
                         not all(type(v) in (float, int) for v in pt)):
                     raise ValueError(f"{key}[{i}].{field} — нужны две координаты в мм")
             data[key].append({k: obj[k] for k in names if k in obj})
+    if "nets" in board:
+        names = ("mm", "segments", "vias", "bends", "missing_mm", "unchecked_mm")
+        data["nets"] = {net: {key: st[key] for key in names if key in st}
+                        for net, st in board["nets"].items()}
     return data
 
 
@@ -84,18 +88,19 @@ footer{margin-top:12px}#empty{padding:24px}
 <body>
 <header><h1>Проверка разводки</h1><nav id="sources" aria-label="Список замечаний"></nav></header>
 <main><aside>
-<strong>Замечания</strong>
+<label for="inspect"><strong>Участки и цепи</strong></label>
+<select id="inspect" aria-label="Выбрать цепь"></select>
 <input type="search" id="query" placeholder="Поиск по цепи или тексту" aria-label="Поиск">
 <select id="severity" aria-label="Важность"><option value="">Все замечания</option><option value="error">Ошибки</option><option value="review">Проверить вручную</option></select>
 <select id="kind" aria-label="Тип замечания"></select>
 <select id="level" aria-label="Слой замечания"></select>
 <div id="count" aria-live="polite"></div><div id="list"></div></aside>
-<article><p id="empty" hidden>Замечаний по выбранным условиям нет.</p>
+<article><p id="empty" hidden>Участков по выбранным условиям нет. Выберите цепь в списке.</p>
 <div id="detail">
 <div class="row"><h2 id="net"></h2><nav aria-label="Навигация">
 <button id="prev" title="Предыдущее (←)">←</button><span id="index"></span>
 <button id="next" title="Следующее (→)">→</button></nav></div>
-<div id="point"></div><p id="msg"></p>
+<div id="point"></div><p id="msg"></p><small id="metrics"></small>
 <div class="tools"><nav id="views" aria-label="Геометрия участка"></nav>
 <label>Слой <select id="layer"></select></label>
 <label>Поле <select id="span"><option>4</option><option selected>8</option><option>16</option><option>32</option></select> мм</label>
@@ -116,12 +121,17 @@ const $=id=>document.getElementById(id);
 const boards=JSON.parse($('snapshots').textContent), svg=$('map');
 const types=new Map(Object.entries({
   acute_angle:'Острый угол',critical_bend:'Критичный изгиб',staircase:'Лесенка',
-  overlap:'Наложение',backtrack:'Обратный ход',intersection:'Пересечение'
+  overlap:'Наложение',backtrack:'Обратный ход',intersection:'Пересечение',
+  decap_far:'Расстояние до развязки',decap_side:'Развязка на другой стороне',
+  decap_missing:'Уточнить развязку',crystal_link:'Связь с кварцем',crystal_far:'Расстояние до кварца',
+  crystal_side:'Кварц на другой стороне',mech_position:'Положение',mech_height:'Высота',
+  mech_edge:'Край платы',mech_keepout:'Запретная зона'
 }));
 const kindName=s=>types.get(s)||s||'';
 const fmt=x=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:4});
-const layers=new Set();
+const layers=new Set(),nets=new Set();
 for(const b of boards){
+  for(const p of [...b.tracks,...b.vias,...b.pads]) if(p.net) nets.add(p.net);
   for(const t of [...b.tracks,...b.findings]) if(t.layer) layers.add(t.layer);
   for(const p of b.pads) for(const l of p.layers||[]) if(l!=='*.Cu') layers.add(l);
 }
@@ -142,9 +152,25 @@ function options(id,values,all){
 function mark(id,i){
   Array.from($(id).children).forEach((el,j)=>el.setAttribute('aria-pressed',j===i));
 }
+function itemsFor(b){
+  const net=$('inspect').value;
+  if(!net)return b.findings;
+  const points=[];
+  for(const [items,kind] of [[b.pads,'Площадка'],[b.vias,'Переход'],[b.tracks,'Дорожка']]){
+    for(const p of items)if(p.net===net){
+      const layer=p.layer||p.layers?.find(s=>layers.has(s))||'';
+      const at=p.at||p.mid||[(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2];
+      const message=p.ref ? p.ref+'.'+p.num : (p.at ? 'Сверление ⌀'+fmt(p.drill)+' мм' :
+        'Ширина '+fmt(p.width)+' мм');
+      points.push({layer,at,net,message,kind,ref:p.ref?message:'',severity:'info'});
+    }
+  }
+  return points;
+}
 function changeSource(i){
   source=view=i; mark('sources',i);
-  const items=boards[i].findings;
+  const items=itemsFor(boards[i]);
+  $('severity').hidden=!!$('inspect').value;
   for(const [id,key,label] of [['kind','kind','Все типы'],['level','layer','Все слои']]){
     options(id,new Set(items.map(f=>f[key]).filter(Boolean)),label);
   }
@@ -152,11 +178,12 @@ function changeSource(i){
 }
 function filter(){
   const q=$('query').value.toLowerCase().trim();
-  matches=boards[source].findings.filter(f=>
+  const items=itemsFor(boards[source]);
+  matches=items.filter(f=>
     (!$('kind').value||f.kind===$('kind').value)&&(!$('level').value||f.layer===$('level').value)&&
     (!$('severity').value||f.severity===$('severity').value)&&
     [f.net,f.message,f.kind,kindName(f.kind),f.layer].join(' ').toLowerCase().includes(q));
-  $('count').textContent='Найдено '+matches.length+' из '+boards[source].findings.length;
+  $('count').textContent='Найдено '+matches.length+' из '+items.length;
   $('empty').hidden=!!matches.length; $('detail').hidden=!matches.length;
   $('list').replaceChildren(); offset=-1;
   if(matches.length)select(0);
@@ -173,7 +200,8 @@ function select(i){
       b.dataset.n=first+j;
       const title=document.createElement('b');
       title.textContent=(first+j+1)+' · '+(item.net||'Без цепи')+' · '+(item.layer||'—');
-      b.append(title,(item.severity==='error'?'Ошибка · ':'Проверить · ')+kindName(item.kind));
+      const prefix=item.severity==='info' ? '' : (item.severity==='error'?'Ошибка · ':'Проверить · ');
+      b.append(title,prefix+kindName(item.kind)+(item.ref?' · '+item.ref:''));
     });
     if(first+pageSize<matches.length)button('list','↓ Следующая группа',()=>select(first+pageSize));
     $('list').scrollTop=0;
@@ -190,7 +218,7 @@ function select(i){
   $('prev').disabled=!i; $('next').disabled=i===matches.length-1;
   $('net').textContent=(f.net||'Без цепи')+'  ·  '+(f.layer||'Слой не указан');
   $('point').textContent='X '+fmt(f.at[0])+' мм   ·   Y '+fmt(f.at[1])+' мм   ·   '+kindName(f.kind)+
-     (boards.length===2?'   ·   замечание '+(source?'после':'до')+' правки':'');
+     (boards.length===2?'   ·   участок '+(source?'после':'до')+' правки':'');
   $('msg').textContent=f.message||'';
   if(f.layer)$('layer').value=f.layer;
   draw();
@@ -198,6 +226,11 @@ function select(i){
 function draw(){
   if(!matches.length)return;
   const f=matches[selected], [x,y]=f.at, data=boards[view], layer=$('layer').value;
+  const values=data.nets?.[f.net];
+  $('metrics').textContent=values&&typeof values.mm==='number' ?
+    fmt(values.mm)+' мм   ·   Отрезков '+values.segments+'   ·   Поворотов '+values.bends+
+    '   ·   Переходов '+values.vias+'   ·   Вне опорной заливки ≈ '+fmt(values.missing_mm)+' мм'+
+    (values.unchecked_mm?'   ·   Без оценки '+fmt(values.unchecked_mm)+' мм':'') : '';
   const w=+$('span').value,k=800/w,h=520/k;
   const X=u=>400+(u-x)*k,Y=v=>260+(v-y)*k;
   const visible=(u,v,r)=>Math.abs(u-x)<=w/2+r&&Math.abs(v-y)<=h/2+r;
@@ -242,7 +275,7 @@ function draw(){
   for(const p of data.pads){
     const [a,b]=p.at,[u,v]=p.size;
     if(!inLayer(p)||!visible(a,b,Math.hypot(u,v)/2))continue;
-    const rx=p.shape==='roundrect' ? .2 : (p.shape==='oval'||p.shape==='circle' ? .5 : 0);
+    const rx=p.shape==='roundrect' ? (p.radius!=null?p.radius/Math.min(u,v):.2) : (p.shape==='oval'||p.shape==='circle' ? .5 : 0);
     const name=[p.ref,p.num].filter(q=>q!=null).join('.');
     add('rect',{x:-u*k/2,y:-v*k/2,width:u*k,height:v*k,rx:Math.min(u,v)*rx*k,
       transform:'translate('+X(a)+' '+Y(b)+') rotate('+(-Number(p.angle||0))+')',
@@ -251,10 +284,11 @@ function draw(){
   }
   for(const p of data.vias){
     const [a,b]=p.at;
-    if(!inLayer(p)||!visible(a,b,p.diameter/2))continue;
+    const diameter=p.widths?.[layer]??p.diameter;
+    if(!inLayer(p)||!visible(a,b,diameter/2))continue;
     const pos={cx:X(a),cy:Y(b)};
-    add('circle',{...pos,r:p.diameter*k/2,fill:color(p),stroke:'#eeba55','stroke-width':2},
-        (p.net||'—')+' · переходное отверстие · площадка ⌀'+fmt(p.diameter)+' мм');
+    add('circle',{...pos,r:diameter*k/2,fill:color(p),stroke:'#eeba55','stroke-width':2},
+        (p.net||'—')+' · переходное отверстие · площадка ⌀'+fmt(diameter)+' мм');
     add('circle',{...pos,r:(p.drill||p.diameter*.45)*k/2,fill:'#10242e','pointer-events':'none'});
   }
   for(const [a,b,name] of names)text(a,b,name,12);
@@ -273,6 +307,11 @@ if(boards.length===2){
   }
 }
 options('layer',layers);
+options('inspect',nets,'Замечания и изменения');
+$('inspect').onchange=()=>{
+  for(const id of ['query','kind','level','severity'])$(id).value='';
+  changeSource(source);
+};
 for(const id of ['query','kind','level','severity'])$(id).oninput=filter;
 for(const id of ['span','layer','labels'])$(id).onchange=draw;
 $('prev').onclick=()=>select(selected-1);$('next').onclick=()=>select(selected+1);

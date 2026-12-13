@@ -67,6 +67,13 @@ class GalleryTests(unittest.TestCase):
         self.assertIn("script-src 'sha256-" + checksum + "'", page)
         self.assertIn("default-src 'none'", page)
 
+    def test_net_inspection(self):
+        self.board["nets"] = {"A": {"mm": 12.35, "vias": 3, "private": "secret"}}
+        data, js = Scripts(gallery.render(self.board)).parts
+        self.assertEqual(json.loads(data)[0]["nets"], {"A": {"mm": 12.35, "vias": 3}})
+        self.assertIn("itemsFor(", js)
+        self.assertNotIn("innerHTML", js)
+
     def test_many_findings_one_geometry(self):
         self.board["findings"] *= 2000
         data = json.loads(Scripts(gallery.render(self.board)).parts[0])
