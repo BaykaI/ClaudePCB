@@ -10,6 +10,8 @@
 |---|---|---|
 | [pcb-routing-split](skills/pcb-routing-split/SKILL.md) | Разводка печатных плат в KiCad под базовые нормы Резонита: Claude расставляет компоненты, рисует полигоны и запретные зоны, делит цепи между Freerouting и ручной разводкой, задаёт правила для дифпар, быстрых линий и СВЧ-трактов (справочник по СВЧ с разбором модуля на 5 ГГц). Проверяет плату, готовый комплект Gerber (KiCad, Altium) или файл `.kicad_pcb` любой версии 6–10 на типовые ошибки производства и монтажа | KiCad 7–10 с Python-модулем pcbnew; Freerouting 2.x; для проверки комплектов — Python 3.10+ и `gerbonara`, `shapely` (`matplotlib`, `lzstring` по желанию) |
 
+При каждом выпуске [комплекта документации на плату](skills/pcb-routing-split/references/release_package.md) обязательны сборочные чертежи, спецификации и интерактивные 3D-сборки. Оформление КД выполняется совместно с [gost-drafting](https://github.com/BaykaI/ClaudeGOST).
+
 ## Установка
 
 **Codex (ветка `codex`).** Скопируйте `skills/pcb-routing-split` в каталог пользовательских навыков `~/.codex/skills/` или `$CODEX_HOME/skills/`, если задан `CODEX_HOME`. Пример запроса в чате: «Используй $pcb-routing-split, проверь этот Gerber-архив перед заказом». Выбор Python для KiCad и для анализа Gerber описан в [SKILL.md](skills/pcb-routing-split/SKILL.md).
