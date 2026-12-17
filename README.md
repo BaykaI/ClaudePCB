@@ -12,6 +12,8 @@
 
 При каждом выпуске [комплекта документации на плату](skills/pcb-routing-split/references/release_package.md) обязательны сборочные чертежи, спецификации и интерактивные 3D-сборки. Оформление КД выполняется совместно с [gost-drafting](https://github.com/BaykaI/ClaudeGOST).
 
+В [репозитории плат](skills/pcb-routing-split/references/release_package.md#репозиторий-плат) действующие ревизии распределены по трём каталогам. В `PCB/` лежат проекты САПР, в `Документация/` — КД и 3D-сборки, в `К изготовлению/` — файлы для завода и монтажа. Предыдущие ревизии доступны в истории Git.
+
 ## Установка
 
 **Codex (ветка `codex`).** Скопируйте `skills/pcb-routing-split` в каталог пользовательских навыков `~/.codex/skills/` или `$CODEX_HOME/skills/`, если задан `CODEX_HOME`. Пример запроса в чате: «Используй $pcb-routing-split, проверь этот Gerber-архив перед заказом». Выбор Python для KiCad и для анализа Gerber описан в [SKILL.md](skills/pcb-routing-split/SKILL.md).
